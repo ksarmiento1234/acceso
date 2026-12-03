@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Acceso Admin">
+  <title>Acceso · Administrador</title>
+  <link rel="manifest" href="manifest-admin.json">
+  <link rel="apple-touch-icon" href="icons/admin-192.png">
+  <link rel="icon" href="icons/admin-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app">
+    <header class="barra">
+      <div class="logo" style="background:#8b5cf6">AD</div>
+      <div><h1>Administrador</h1><small id="nombreLocal"></small></div>
+    </header>
+    <div id="avisoPrueba" class="aviso-prueba oculto">Modo prueba: los datos solo existen en este navegador.</div>
+
+    <!-- Login -->
+    <section id="vLogin" class="oculto">
+      <div class="tarjeta">
+        <h2>Iniciar sesión</h2>
+        <p class="suave">Usa el correo y la contraseña del administrador que creaste en Supabase.</p>
+        <label for="inEmail">Correo</label>
+        <input id="inEmail" type="email" autocomplete="username">
+        <label for="inPass">Contraseña</label>
+        <input id="inPass" type="password" autocomplete="current-password">
+        <button id="btnLogin">Entrar</button>
+      </div>
+    </section>
+
+    <!-- Activación -->
+    <section id="vActivar" class="oculto">
+      <div class="tarjeta">
+        <h2>Activar el sistema</h2>
+        <p class="suave">Este celular será el del administrador. Se crearán las claves maestras que firman cada aprobación.</p>
+        <p id="yaActivo" class="oculto" style="color:var(--aviso)">Ya existe un sistema activo. Si eres el mismo administrador, restaura tu respaldo. Crear claves nuevas invalida todos los accesos y la vinculación del guardia.</p>
+        <button id="btnActivar">Crear claves nuevas</button>
+        <button id="btnRestaurar" class="sec">Restaurar desde respaldo</button>
+        <input id="inRespaldo" type="file" accept=".json,application/json" class="oculto">
+      </div>
+    </section>
+
+    <!-- Principal -->
+    <section id="vPrincipal" class="oculto">
+      <nav class="tabs">
+        <button data-tab="tSolicitudes" class="activa">Solicitudes <span id="nSol"></span></button>
+        <button data-tab="tAutorizados">Autorizados</button>
+        <button data-tab="tGuardia">Guardia</button>
+        <button data-tab="tAjustes">Ajustes</button>
+      </nav>
+
+      <div id="tSolicitudes" class="tab">
+        <div id="listaSol"></div>
+        <button id="btnRecargarSol" class="sec">Actualizar</button>
+      </div>
+
+      <div id="tAutorizados" class="tab oculto">
+        <div id="listaAut"></div>
+      </div>
+
+      <div id="tGuardia" class="tab oculto">
+        <div class="tarjeta">
+          <h2>Vincular celular del guardia</h2>
+          <ol class="pasos">
+            <li>En el celular del guardia abre <b>guardia.html</b> e instálala.</li>
+            <li>Toca <b>Vincular</b> y escanea este código.</li>
+          </ol>
+          <p class="suave">Este QR contiene la llave para leer la lista de autorizados. Muéstralo solo al celular del guardia.</p>
+          <div id="qrVinculo" class="qr oculto"></div>
+          <button id="btnVinculo">Mostrar QR de vinculación</button>
+        </div>
+      </div>
+
+      <div id="tAjustes" class="tab oculto">
+        <div class="tarjeta">
+          <h2>Respaldo</h2>
+          <p class="suave">Guarda el respaldo en un lugar seguro (por ejemplo, tu correo o Drive). Sin él, si pierdes este celular tendrás que registrar a todos de nuevo.</p>
+          <button id="btnRespaldo">Descargar respaldo</button>
+          <p id="estadoRespaldo" class="suave"></p>
+        </div>
+        <div class="tarjeta">
+          <p class="suave" id="infoSesion"></p>
+          <button id="btnSalir" class="sec">Cerrar sesión</button>
+          <button id="btnBorrar" class="peligro">Borrar claves de este celular</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script src="js/config.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

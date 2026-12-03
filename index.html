@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mi acceso">
+  <title>Mi acceso</title>
+  <link rel="manifest" href="manifest-usuario.json">
+  <link rel="apple-touch-icon" href="icons/usuario-192.png">
+  <link rel="icon" href="icons/usuario-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app">
+    <header class="barra">
+      <div class="logo" style="background:#4f8cff">A</div>
+      <div><h1>Mi acceso</h1><small id="nombreLocal"></small></div>
+    </header>
+    <div id="avisoPrueba" class="aviso-prueba oculto">Modo prueba: los datos solo existen en este navegador.</div>
+
+    <!-- 1. Instalar -->
+    <section id="vInstalar" class="oculto">
+      <div class="tarjeta">
+        <h2>Instala la app</h2>
+        <p class="suave">Para que tu acceso quede guardado en este celular, primero instala la app y luego ábrela desde tu pantalla de inicio.</p>
+        <button id="btnInstalar" class="oculto">Instalar app</button>
+        <div id="pasosAndroid">
+          <ol class="pasos">
+            <li>Abre este enlace en <b>Chrome</b>.</li>
+            <li>Toca el menú <b>⋮</b> (arriba a la derecha).</li>
+            <li>Elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</li>
+          </ol>
+        </div>
+        <div id="pasosIOS" class="oculto">
+          <ol class="pasos">
+            <li>Abre este enlace en <b>Safari</b>.</li>
+            <li>Toca el botón <b>Compartir</b> (cuadro con flecha ↑).</li>
+            <li>Elige <b>Agregar a pantalla de inicio</b> y luego <b>Agregar</b>.</li>
+          </ol>
+        </div>
+        <p id="instalada" class="oculto"><span class="etiqueta ok">Instalada</span> Ahora ábrela desde tus apps.</p>
+      </div>
+    </section>
+
+    <!-- 2. Solicitud -->
+    <section id="vSolicitud" class="oculto">
+      <div class="tarjeta">
+        <h2>Solicitar acceso</h2>
+        <p class="suave">Escribe tu nombre completo y tómate una foto de frente, con buena luz y sin lentes oscuros.</p>
+        <label for="inNombre">Nombre completo</label>
+        <input id="inNombre" type="text" maxlength="60" autocomplete="name" placeholder="Ej. María Pérez">
+        <label>Foto</label>
+        <div id="cajaCamara" class="camara selfie oculto"><video id="video" muted playsinline></video></div>
+        <img id="fotoPrevia" class="foto grande oculto" alt="Tu foto">
+        <div class="fila">
+          <button id="btnCamara" class="sec">Abrir cámara</button>
+          <button id="btnCapturar" class="oculto">Tomar foto</button>
+        </div>
+        <input id="inArchivo" type="file" accept="image/*" capture="user" class="oculto">
+        <button id="btnEnviar" disabled>Enviar solicitud</button>
+      </div>
+    </section>
+
+    <!-- 3. Pendiente -->
+    <section id="vPendiente" class="oculto">
+      <div class="tarjeta centro">
+        <span class="etiqueta pend">Pendiente de aprobación</span>
+        <img id="pFoto" class="foto" alt="" style="margin-top:14px">
+        <h2 id="pNombre"></h2>
+        <p class="suave">Envía este código al administrador para que apruebe tu solicitud:</p>
+        <div id="pCodigo" class="codigo"></div>
+        <p class="suave" id="pRevisado"></p>
+        <button id="btnRevisar" class="sec">Revisar ahora</button>
+        <button id="btnCancelar" class="peligro">Cancelar solicitud</button>
+      </div>
+    </section>
+
+    <!-- 4. Aprobado -->
+    <section id="vAprobado" class="oculto">
+      <div class="tarjeta centro">
+        <span class="etiqueta ok">Acceso aprobado</span>
+        <img id="aFoto" class="foto grande" alt="" style="margin-top:14px">
+        <h2 id="aNombre"></h2>
+        <div id="cajaQR" class="oculto">
+          <div id="qr" class="qr"></div>
+          <div class="cuenta"><div id="barra"></div></div>
+          <p class="suave">Se renueva en <b id="segundos"></b> s</p>
+          <button id="btnOcultar" class="sec">Ocultar QR</button>
+        </div>
+        <button id="btnMostrar">Mostrar QR</button>
+      </div>
+    </section>
+
+    <!-- 5. Rechazado / revocado -->
+    <section id="vSinAcceso" class="oculto">
+      <div class="tarjeta centro">
+        <span id="sEtiqueta" class="etiqueta mal"></span>
+        <p id="sTexto" style="margin-top:12px"></p>
+        <button id="btnNueva">Enviar una nueva solicitud</button>
+      </div>
+    </section>
+  </div>
+  <script src="js/config.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/usuario.js"></script>
+</body>
+</html>

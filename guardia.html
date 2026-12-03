@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Verificador">
+  <title>Acceso · Verificador</title>
+  <link rel="manifest" href="manifest-guardia.json">
+  <link rel="apple-touch-icon" href="icons/guardia-192.png">
+  <link rel="icon" href="icons/guardia-192.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app">
+    <header class="barra">
+      <div class="logo" style="background:#1fb36b">V</div>
+      <div><h1>Verificador</h1><small id="nombreLocal"></small></div>
+    </header>
+    <div id="avisoPrueba" class="aviso-prueba oculto">Modo prueba: los datos solo existen en este navegador.</div>
+
+    <!-- Vincular -->
+    <section id="vVincular" class="oculto">
+      <div class="tarjeta">
+        <h2>Vincular este celular</h2>
+        <p class="suave">Pide al administrador que abra <b>Guardia → Mostrar QR de vinculación</b> y escanéalo.</p>
+        <div id="camVinculo" class="camara oculto"><video muted playsinline></video></div>
+        <button id="btnVincular">Escanear QR de vinculación</button>
+      </div>
+    </section>
+
+    <!-- Principal -->
+    <section id="vPrincipal" class="oculto">
+      <div class="tarjeta">
+        <div class="fila" style="align-items:center">
+          <div><span id="estadoSync" class="etiqueta pend">Sincronizando…</span></div>
+          <div class="suave" style="text-align:right" id="infoLista"></div>
+        </div>
+      </div>
+      <div id="camAcceso" class="camara"><video muted playsinline></video></div>
+      <button id="btnEscanear">Escanear acceso</button>
+      <div class="tarjeta" style="margin-top:14px">
+        <h2 style="font-size:16px">Últimos ingresos</h2>
+        <div id="historial" class="suave">Sin registros todavía.</div>
+      </div>
+      <button id="btnDesvincular" class="peligro">Desvincular este celular</button>
+    </section>
+  </div>
+
+  <div id="resultado" class="resultado oculto">
+    <div class="icono" id="rIcono"></div>
+    <h2 id="rTitulo"></h2>
+    <img id="rFoto" class="foto oculto" alt="">
+    <div class="nombre" id="rNombre"></div>
+    <p id="rDetalle"></p>
+    <button id="btnCerrarRes" class="sec" style="max-width:300px">Continuar</button>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="lib/jsQR.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/guardia.js"></script>
+</body>
+</html>

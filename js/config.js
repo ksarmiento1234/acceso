@@ -6,7 +6,7 @@
 //  (Project Settings → API): "Project URL" y la clave "Publishable key" (sb_publishable_...). Si tu proyecto es antiguo, sirve también la "anon public".
 // =====================================================================
 window.ACCESO_CONFIG = {
-  SUPABASE_URL: "https://djeyvzjhczhegkpburov.supabase.co/rest/v1/",
+  SUPABASE_URL: "SUPABASE_URL: "https://djeyvzjhczhegkpburov.supabase.co",",
   SUPABASE_ANON_KEY: "sb_publishable_xeSz13mnAOVzwgJDUuxpYg_22WkcUeZ",
   NOMBRE_LOCAL: "Departamento Contabilidad",
   // Segundos que dura cada QR antes de renovarse

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso · Enlaces para instalar</title>
+  <link rel="icon" href="icons/usuario-192.png">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f4f5f7; color: #15181e; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .pagina { max-width: 1000px; margin: 0 auto; padding: 28px 20px 40px; }
+    h1 { font-size: 26px; margin: 0 0 4px; }
+    .sub { color: #5b6472; margin: 0 0 22px; }
+    .grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .tarjeta { background: #fff; border: 1px solid #dfe3ea; border-radius: 16px; padding: 20px; text-align: center; break-inside: avoid; }
+    .chip { display: inline-block; padding: 4px 12px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .3px; }
+    h2 { font-size: 21px; margin: 10px 0 4px; }
+    .para { color: #5b6472; font-size: 14px; margin: 0 0 12px; min-height: 40px; }
+    .qr { width: 220px; height: 220px; margin: 0 auto; }
+    .qr svg { width: 100%; height: 100%; display: block; }
+    .url { font: 13px/1.35 ui-monospace, Consolas, monospace; word-break: break-all; background: #f4f5f7; border-radius: 8px; padding: 8px; margin: 12px 0 10px; }
+    .botones { display: flex; gap: 8px; }
+    .botones button { flex: 1; padding: 10px; border: 1px solid #cfd5df; border-radius: 10px; background: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .botones button:hover { background: #f0f2f6; }
+    ol { text-align: left; font-size: 14px; color: #333a45; padding-left: 20px; margin: 12px 0 0; }
+    .privado { border: 2px dashed #8b5cf6; }
+    .aviso { background: #fff7e6; border: 1px solid #f5d38a; border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-bottom: 18px; }
+    .controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+    .controles button { padding: 10px 16px; border: 0; border-radius: 10px; background: #15181e; color: #fff; font-weight: 600; cursor: pointer; }
+    .controles label { font-size: 14px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+    .oculto { display: none !important; }
+    @media print {
+      body { background: #fff; }
+      .controles, .aviso, .botones { display: none !important; }
+      .tarjeta { border-color: #bbb; }
+    }
+  </style>
+</head>
+<body>
+  <div class="pagina">
+    <h1>Sistema de acceso con QR</h1>
+    <p class="sub" id="local">Escanea el código de tu rol con la cámara del celular para abrir e instalar la app.</p>
+
+    <div id="avisoLocal" class="aviso oculto">
+      Estás viendo esta página desde tu computadora, así que los QR apuntan a archivos locales y <b>no funcionarán en otros celulares</b>.
+      Ábrela desde GitHub Pages (<code>https://TU-USUARIO.github.io/TU-REPO/enlaces.html</code>) para obtener los QR correctos.
+    </div>
+
+    <div class="controles">
+      <button onclick="window.print()">Imprimir</button>
+      <label><input type="checkbox" id="verAdmin"> Mostrar el QR de administrador y aprobadores</label>
+    </div>
+
+    <div class="grilla" id="grilla"></div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script>
+    const ROLES = [
+      {
+        id: "usuario", archivo: "", color: "#4f8cff", titulo: "Personas autorizadas",
+        para: "Para todos los que necesitan entrar.",
+        pasos: ["Escanea y abre el enlace.", "Instala la app (Chrome: ⋮ → Instalar app · iPhone: Compartir → Agregar a inicio).", "Ábrela desde tus apps, pon tu nombre y foto y envía la solicitud.", "Manda tu código de 4 dígitos al administrador."],
+      },
+      {
+        id: "guardia", archivo: "guardia.html", color: "#1fb36b", titulo: "Guardia",
+        para: "Solo para el celular del guardia en la puerta.",
+        pasos: ["Escanea, abre e instala la app.", "Ábrela desde tus apps.", "Toca “Escanear QR de vinculación” y escanea el QR que muestra el administrador."],
+      },
+      {
+        id: "admin", archivo: "admin.html", color: "#8b5cf6", titulo: "Administrador y aprobadores", privado: true,
+        para: "Solo para el administrador principal y los aprobadores. No lo compartas.",
+        pasos: ["Escanea, abre e instala la app.", "Inicia sesión con el correo y la contraseña que te dio el administrador.", "Listo: verás las solicitudes para aprobar."],
+      },
+    ];
+
+    // La dirección base se toma de donde está publicada esta misma página.
+    const base = new URL("./", location.href).href;
+    const cfg = window.ACCESO_CONFIG || {};
+    if (cfg.NOMBRE_LOCAL) document.getElementById("local").textContent = cfg.NOMBRE_LOCAL + " · Escanea el código de tu rol con la cámara del celular para abrir e instalar la app.";
+    if (location.protocol === "file:" || /^(localhost|127\.)/.test(location.hostname)) document.getElementById("avisoLocal").classList.remove("oculto");
+
+    const grilla = document.getElementById("grilla");
+    for (const r of ROLES) {
+      const url = base + r.archivo;
+      const qr = qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      const t = document.createElement("div");
+      t.className = "tarjeta" + (r.privado ? " privado oculto" : "");
+      t.id = "rol-" + r.id;
+      t.innerHTML = `
+        <span class="chip" style="background:${r.color}">${r.titulo.toUpperCase()}</span>
+        <h2>${r.titulo}</h2>
+        <p class="para">${r.para}</p>
+        <div class="qr">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
+        <div class="url">${url}</div>
+        <div class="botones">
+          <button data-copiar="${url}">Copiar enlace</button>
+          <button data-abrir="${url}">Abrir</button>
+        </div>
+        <ol>${r.pasos.map((p) => `<li>${p}</li>`).join("")}</ol>`;
+      grilla.appendChild(t);
+    }
+
+    grilla.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.abrir) return window.open(b.dataset.abrir, "_blank");
+      try { await navigator.clipboard.writeText(b.dataset.copiar); b.textContent = "¡Copiado!"; }
+      catch { prompt("Copia el enlace:", b.dataset.copiar); }
+      setTimeout(() => (b.textContent = "Copiar enlace"), 1500);
+    });
+
+    document.getElementById("verAdmin").addEventListener("change", (e) => {
+      document.getElementById("rol-admin").classList.toggle("oculto", !e.target.checked);
+    });
+  </script>
+</body>
+</html>

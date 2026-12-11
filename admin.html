@@ -12,12 +12,13 @@
   <link rel="apple-touch-icon" href="icons/admin-192.png">
   <link rel="icon" href="icons/admin-192.png">
   <link rel="stylesheet" href="css/app.css">
+  <style>.rol-aprobador .solo-admin { display: none !important; }</style>
 </head>
 <body>
   <div class="app">
     <header class="barra">
       <div class="logo" style="background:#8b5cf6">AD</div>
-      <div><h1>Administrador</h1><small id="nombreLocal"></small></div>
+      <div><h1 id="tituloRol">Administrador</h1><small id="nombreLocal"></small></div>
     </header>
     <div id="avisoPrueba" class="aviso-prueba oculto">Modo prueba: los datos solo existen en este navegador.</div>
 
@@ -25,7 +26,7 @@
     <section id="vLogin" class="oculto">
       <div class="tarjeta">
         <h2>Iniciar sesión</h2>
-        <p class="suave">Usa el correo y la contraseña del administrador que creaste en Supabase.</p>
+        <p class="suave">Usa el correo y la contraseña que te dio el administrador.</p>
         <label for="inEmail">Correo</label>
         <input id="inEmail" type="email" autocomplete="username">
         <label for="inPass">Contraseña</label>
@@ -46,12 +47,22 @@
       </div>
     </section>
 
+    <!-- Aviso (sin permisos, falta habilitar, sin conexión) -->
+    <section id="vAviso" class="oculto">
+      <div class="tarjeta">
+        <h2>No se puede continuar</h2>
+        <p id="txtAviso" class="suave"></p>
+        <button id="btnReintentar">Reintentar</button>
+        <button id="btnSalirAviso" class="sec">Cerrar sesión</button>
+      </div>
+    </section>
+
     <!-- Principal -->
     <section id="vPrincipal" class="oculto">
       <nav class="tabs">
         <button data-tab="tSolicitudes" class="activa">Solicitudes <span id="nSol"></span></button>
         <button data-tab="tAutorizados">Autorizados</button>
-        <button data-tab="tGuardia">Guardia</button>
+        <button data-tab="tGuardia" class="solo-admin">Guardia</button>
         <button data-tab="tAjustes">Ajustes</button>
       </nav>
 
@@ -78,7 +89,20 @@
       </div>
 
       <div id="tAjustes" class="tab oculto">
-        <div class="tarjeta">
+        <div class="tarjeta solo-admin">
+          <h2>Aprobadores</h2>
+          <p class="suave">Pueden ver las solicitudes y aprobarlas o rechazarlas. No pueden dar de baja, vincular al guardia ni cambiar las claves.</p>
+          <ol class="pasos">
+            <li>En Supabase → <b>Authentication → Users → Add user</b>, crea su usuario (marca <b>Auto confirm user</b>).</li>
+            <li>Agrega aquí el mismo correo.</li>
+            <li>Pásale el enlace de esta app con su correo y contraseña. Solo tiene que iniciar sesión.</li>
+          </ol>
+          <div id="listaAprob"></div>
+          <label for="inAprob">Correo del aprobador</label>
+          <input id="inAprob" type="email" autocomplete="off" placeholder="nombre@correo.com">
+          <button id="btnAgregarAprob">Agregar aprobador</button>
+        </div>
+        <div class="tarjeta solo-admin">
           <h2>Respaldo</h2>
           <p class="suave">Guarda el respaldo en un lugar seguro (por ejemplo, tu correo o Drive). Sin él, si pierdes este celular tendrás que registrar a todos de nuevo.</p>
           <button id="btnRespaldo">Descargar respaldo</button>
@@ -87,7 +111,7 @@
         <div class="tarjeta">
           <p class="suave" id="infoSesion"></p>
           <button id="btnSalir" class="sec">Cerrar sesión</button>
-          <button id="btnBorrar" class="peligro">Borrar claves de este celular</button>
+          <button id="btnBorrar" class="peligro solo-admin">Borrar claves de este celular</button>
         </div>
       </div>
     </section>

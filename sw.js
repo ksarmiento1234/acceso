@@ -1,6 +1,6 @@
 // Service worker: guarda la app para que abra rápido y funcione sin internet.
 // Cambia VERSION cada vez que publiques cambios en los archivos.
-const VERSION = "acceso-v2";
+const VERSION = "acceso-v3";
 const ARCHIVOS = [
   "./", "index.html", "admin.html", "guardia.html",
   "css/app.css", "js/config.js", "js/core.js", "js/usuario.js", "js/admin.js", "js/guardia.js",

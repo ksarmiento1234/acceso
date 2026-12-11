@@ -1,35 +1,121 @@
-// App del administrador: activa el sistema, aprueba/rechaza/revoca y vincula al guardia.
+// App del administrador y de los aprobadores.
+//  · Administrador principal: activa el sistema, aprueba/rechaza/da de baja,
+//    vincula al guardia y gestiona aprobadores.
+//  · Aprobador: solo aprueba o rechaza solicitudes. Al iniciar sesión recibe
+//    las claves de trabajo desde el servidor (no necesita respaldo).
 (function () {
   "use strict";
   const { CFG, $, esc, b64u, kv, cripto, backend, modoPrueba, firmarEstado, abrirLista, sellarLista, toast, dibujarQR, registrarSW } = window.Acceso;
   const subtle = crypto.subtle;
   const K = "a_claves";
-  const vistas = ["vLogin", "vActivar", "vPrincipal"];
+  const vistas = ["vLogin", "vActivar", "vAviso", "vPrincipal"];
   const mostrar = (id) => vistas.forEach((v) => $("#" + v).classList.toggle("oculto", v !== id));
 
-  let claves = null; // { firmaPriv, firmaPub, ecdhPriv, ecdhPub, lista }
-  let lista = null;  // { v, usuarios: [] }
+  let claves = null;      // { firmaPriv, firmaPub, ecdhPriv, ecdhPub, lista }
+  let lista = null;       // { v, usuarios: [] }
+  let listaExiste = false;
   let sondeo = null;
+  let rol = null;         // "admin" | "aprobador"
+  const esAdmin = () => rol === "admin";
 
   $("#nombreLocal").textContent = CFG.NOMBRE_LOCAL;
   if (modoPrueba) $("#avisoPrueba").classList.remove("oculto");
   registrarSW();
 
+  // ------------------------------------------------------------ claves
+  async function exportarClaves(c) {
+    return {
+      firmaPriv: await subtle.exportKey("jwk", c.firmaPriv), firmaPub: c.firmaPub,
+      ecdhPriv: await subtle.exportKey("jwk", c.ecdhPriv), ecdhPub: c.ecdhPub,
+      lista: b64u.de(await subtle.exportKey("raw", c.lista)),
+    };
+  }
+  async function importarClaves(d, exportable) {
+    return {
+      firmaPriv: await subtle.importKey("jwk", d.firmaPriv, { name: "ECDSA", namedCurve: "P-256" }, exportable, ["sign"]),
+      firmaPub: d.firmaPub,
+      ecdhPriv: await subtle.importKey("jwk", d.ecdhPriv, { name: "ECDH", namedCurve: "P-256" }, exportable, ["deriveKey"]),
+      ecdhPub: d.ecdhPub,
+      lista: await cripto.importarClaveLista(d.lista),
+    };
+  }
+  async function clavesDelServidor() {
+    const t = await backend.getClaves();
+    return t ? JSON.parse(t) : null;
+  }
+  // El admin deja sus claves en el servidor para que los aprobadores (y él mismo
+  // en otro celular) solo tengan que iniciar sesión.
+  async function compartirClaves(cfg) {
+    if (!cfg || cfg.admin_sign_pub !== claves.firmaPub) return;
+    const local = await exportarClaves(claves);
+    const remoto = await clavesDelServidor().catch(() => null);
+    if (remoto && remoto.firmaPub === local.firmaPub && remoto.ecdhPub === local.ecdhPub && remoto.lista === local.lista) return;
+    await backend.setClaves(JSON.stringify(local));
+  }
+
+  // ------------------------------------------------------------ inicio
+  function aviso(texto) {
+    $("#txtAviso").textContent = texto;
+    mostrar("vAviso");
+  }
+  function aplicarRol(email) {
+    document.body.classList.toggle("rol-aprobador", !esAdmin());
+    $("#tituloRol").textContent = esAdmin() ? "Administrador" : "Aprobador";
+    $("#infoSesion").textContent = `Sesión: ${email || ""} · ${esAdmin() ? "Administrador principal" : "Aprobador"}`;
+  }
+
   async function iniciar() {
+    clearInterval(sondeo);
     const s = await backend.sesion();
     if (!s) return mostrar("vLogin");
-    $("#infoSesion").textContent = "Sesión: " + (s.email || "");
-    claves = await kv.get(K);
-    if (!claves) {
-      const cfg = await backend.getConfig().catch(() => null);
-      $("#yaActivo").classList.toggle("oculto", !(cfg && cfg.admin_sign_pub));
-      return mostrar("vActivar");
+    let cfg;
+    try {
+      rol = await backend.miRol();
+      cfg = await backend.getConfig();
+    } catch (e) {
+      if (!(await backend.sesion())) return mostrar("vLogin"); // la sesión venció
+      return aviso("No se pudo conectar con el servidor. Revisa tu internet y toca Reintentar. Detalle: " + e.message);
     }
+    if (rol !== "admin" && rol !== "aprobador") {
+      return aviso(`La cuenta ${s.email || ""} no tiene permisos en este sistema. Pide al administrador principal que te agregue como aprobador.`);
+    }
+    aplicarRol(s.email);
+
+    try {
+      if (esAdmin()) {
+        claves = await kv.get(K);
+        if (!claves && cfg && cfg.admin_sign_pub) {
+          // Celular nuevo del admin: recuperar las claves del servidor
+          const d = await clavesDelServidor().catch(() => null);
+          if (d && d.firmaPub === cfg.admin_sign_pub) {
+            claves = await importarClaves(d, true);
+            await kv.set(K, claves);
+            toast("Claves recuperadas del servidor", "ok");
+          }
+        }
+        if (!claves) {
+          $("#yaActivo").classList.toggle("oculto", !(cfg && cfg.admin_sign_pub));
+          return mostrar("vActivar");
+        }
+        await compartirClaves(cfg).catch((e) => toast("No se pudieron compartir las claves con los aprobadores: " + e.message, "mal"));
+        cargarAprobadores();
+      } else {
+        const d = await clavesDelServidor();
+        if (!d || !cfg || d.firmaPub !== cfg.admin_sign_pub) {
+          return aviso("El administrador principal todavía no habilitó a los aprobadores. Pídele que abra su app una vez y luego toca Reintentar.");
+        }
+        claves = await importarClaves(d, false);
+      }
+    } catch (e) {
+      return aviso("No se pudieron cargar las claves: " + e.message);
+    }
+
     mostrar("vPrincipal");
     await cargarTodo();
-    clearInterval(sondeo);
     sondeo = setInterval(cargarSolicitudes, 15000);
   }
+  $("#btnReintentar").onclick = iniciar;
+  $("#btnSalirAviso").onclick = async () => { await backend.logout(); location.reload(); };
 
   // ------------------------------------------------------------ login
   $("#btnLogin").onclick = async () => {
@@ -39,7 +125,7 @@
     } catch (e) { toast(e.message, "mal"); }
   };
 
-  // ------------------------------------------------------------ activación
+  // ------------------------------------------------------------ activación (solo admin)
   $("#btnActivar").onclick = async () => {
     if (!$("#yaActivo").classList.contains("oculto") &&
         !confirm("Esto invalidará todos los accesos actuales. ¿Continuar?")) return;
@@ -71,13 +157,7 @@
     if (!pass) return;
     try {
       const datos = JSON.parse(await cripto.descifrarConClave(pass, await f.text()));
-      claves = {
-        firmaPriv: await subtle.importKey("jwk", datos.firmaPriv, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]),
-        firmaPub: datos.firmaPub,
-        ecdhPriv: await subtle.importKey("jwk", datos.ecdhPriv, { name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]),
-        ecdhPub: datos.ecdhPub,
-        lista: await cripto.importarClaveLista(datos.lista),
-      };
+      claves = await importarClaves(datos, true);
       const cfg = await backend.getConfig();
       if (!cfg || !cfg.admin_sign_pub) {
         await publicarConfig(!(await backend.getLista()));
@@ -104,7 +184,9 @@
 
   // ------------------------------------------------------------ datos
   async function cargarLista() {
-    lista = (await abrirLista(await backend.getLista(), claves.firmaPub, claves.lista)) || { v: 1, usuarios: [] };
+    const fila = await backend.getLista();
+    listaExiste = !!fila;
+    lista = (await abrirLista(fila, claves.firmaPub, claves.lista)) || { v: 1, usuarios: [] };
     pintarAutorizados();
   }
   async function cargarTodo() {
@@ -145,7 +227,7 @@
         </div>
         <p class="suave" style="margin-top:10px">Código de solicitud</p>
         <div class="codigo" style="font-size:34px">${esc(d.codigo)}</div>
-        ${repetido ? `<p style="color:var(--aviso);font-size:14px">⚠ Ya existe un acceso aprobado con este nombre en otro celular. Si es un cambio de equipo, da de baja el anterior.</p>` : ""}
+        ${repetido ? `<p style="color:var(--aviso);font-size:14px">⚠ Ya existe un acceso aprobado con este nombre en otro celular. ${esAdmin() ? "Si es un cambio de equipo, da de baja el anterior." : "Si es un cambio de equipo, avisa al administrador principal para que dé de baja el anterior."}</p>` : ""}
         <p class="suave">Aprueba solo si la persona te envió este mismo código.</p>
         <div class="fila"><button class="peligro" data-a="rechazar">Rechazar</button><button class="ok" data-a="aprobar">Aprobar</button></div>`;
       el.querySelector('[data-a="aprobar"]').onclick = () => aprobar(fila, d);
@@ -155,19 +237,29 @@
   }
   $("#btnRecargarSol").onclick = cargarTodo;
 
-  async function guardarLista(nueva) {
-    await backend.setLista(await sellarLista(nueva, claves.firmaPriv, claves.lista));
-    lista = nueva;
-    pintarAutorizados();
+  // Cambia la lista partiendo siempre de la versión más reciente. Si otra persona
+  // la modificó en el mismo instante, se vuelve a leer y se reintenta.
+  async function modificarLista(cambio) {
+    for (let intento = 0; intento < 5; intento++) {
+      await cargarLista();
+      const nueva = { v: lista.v + 1, usuarios: cambio(lista.usuarios) };
+      const sellada = await sellarLista(nueva, claves.firmaPriv, claves.lista);
+      let ok;
+      if (!listaExiste && esAdmin()) { await backend.setLista(sellada); ok = true; }
+      else ok = await backend.actualizarLista(sellada, lista.v);
+      if (ok) { lista = nueva; pintarAutorizados(); return; }
+      await new Promise((r) => setTimeout(r, 300 + Math.random() * 700));
+    }
+    throw new Error("No se pudo guardar el cambio. Revisa tu conexión e intenta de nuevo.");
   }
 
   async function aprobar(fila, d) {
     if (!confirm(`¿Aprobar el acceso de ${d.nombre} (código ${d.codigo})?`)) return;
     try {
-      await cargarLista(); // siempre partir de la versión más reciente
-      const usuarios = lista.usuarios.filter((u) => u.uid !== d.uid);
-      usuarios.push({ uid: d.uid, pub: d.pub, nombre: d.nombre, foto: d.foto, alta: new Date().toISOString() });
-      await guardarLista({ v: lista.v + 1, usuarios });
+      await modificarLista((usuarios) => [
+        ...usuarios.filter((u) => u.uid !== d.uid),
+        { uid: d.uid, pub: d.pub, nombre: d.nombre, foto: d.foto, alta: new Date().toISOString() },
+      ]);
       await backend.setEstado(await firmarEstado(claves.firmaPriv, d.uid, "aprobado"));
       await backend.deleteSolicitud(fila.id);
       toast(`${d.nombre} aprobado`, "ok");
@@ -184,10 +276,10 @@
     } catch (e) { toast(e.message, "mal"); }
   }
   async function revocar(u) {
+    if (!esAdmin()) return;
     if (!confirm(`¿Dar de baja el acceso de ${u.nombre}? Dejará de funcionar en menos de un minuto.`)) return;
     try {
-      await cargarLista();
-      await guardarLista({ v: lista.v + 1, usuarios: lista.usuarios.filter((x) => x.uid !== u.uid) });
+      await modificarLista((usuarios) => usuarios.filter((x) => x.uid !== u.uid));
       await backend.setEstado(await firmarEstado(claves.firmaPriv, u.uid, "revocado"));
       toast(`${u.nombre} dado de baja`);
     } catch (e) { toast(e.message, "mal"); }
@@ -207,19 +299,53 @@
         <div class="persona"><img src="${esc(u.foto)}" alt="">
           <div class="info"><b>${esc(u.nombre)}</b><span class="suave">Desde ${new Date(u.alta).toLocaleDateString()}</span></div>
         </div>
-        <button class="peligro">Dar de baja</button>`;
-      el.querySelector("button").onclick = () => revocar(u);
+        ${esAdmin() ? `<button class="peligro">Dar de baja</button>` : ""}`;
+      if (esAdmin()) el.querySelector("button").onclick = () => revocar(u);
       cont.appendChild(el);
     });
   }
 
-  // ------------------------------------------------------------ guardia
+  // ------------------------------------------------------------ aprobadores (solo admin)
+  async function cargarAprobadores() {
+    const cont = $("#listaAprob");
+    let filas;
+    try { filas = await backend.listAprobadores(); }
+    catch (e) { cont.innerHTML = `<p class="suave">No se pudo cargar la lista de aprobadores.</p>`; return; }
+    if (!filas.length) { cont.innerHTML = `<p class="suave">Todavía no hay aprobadores.</p>`; return; }
+    cont.innerHTML = "";
+    for (const { email } of filas) {
+      const el = document.createElement("div");
+      el.className = "fila";
+      el.style.alignItems = "center";
+      el.innerHTML = `<span style="flex:3;overflow:hidden;text-overflow:ellipsis">${esc(email)}</span>
+        <button class="peligro" style="margin-top:6px;padding:10px">Quitar</button>`;
+      el.querySelector("button").onclick = async () => {
+        if (!confirm(`¿Quitar a ${email} como aprobador? Perderá el acceso de inmediato.`)) return;
+        try { await backend.delAprobador(email); toast("Aprobador quitado"); cargarAprobadores(); }
+        catch (e) { toast(e.message, "mal"); }
+      };
+      cont.appendChild(el);
+    }
+  }
+  $("#btnAgregarAprob").onclick = async () => {
+    const email = $("#inAprob").value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Escribe un correo válido", "mal");
+    try {
+      await backend.addAprobador(email);
+      $("#inAprob").value = "";
+      toast("Aprobador agregado. Recuerda crear su usuario en Supabase.", "ok");
+      cargarAprobadores();
+    } catch (e) { toast(e.message, "mal"); }
+  };
+
+  // ------------------------------------------------------------ guardia (solo admin)
   async function textoVinculo() {
     const k = b64u.de(await subtle.exportKey("raw", claves.lista));
     return `AV1.${claves.firmaPub}.${k}`;
   }
   let vinculoTimer = null;
   $("#btnVinculo").onclick = async () => {
+    if (!esAdmin()) return;
     const caja = $("#qrVinculo");
     if (!caja.classList.contains("oculto")) return ocultarVinculo();
     dibujarQR(caja, await textoVinculo(), "M");
@@ -237,16 +363,12 @@
 
   // ------------------------------------------------------------ ajustes
   $("#btnRespaldo").onclick = async () => {
+    if (!esAdmin()) return;
     const p1 = prompt("Crea una contraseña para el respaldo (mínimo 8 caracteres):");
     if (!p1) return;
     if (p1.length < 8) return toast("La contraseña debe tener al menos 8 caracteres", "mal");
     if (prompt("Repite la contraseña:") !== p1) return toast("Las contraseñas no coinciden", "mal");
-    const datos = {
-      firmaPriv: await subtle.exportKey("jwk", claves.firmaPriv), firmaPub: claves.firmaPub,
-      ecdhPriv: await subtle.exportKey("jwk", claves.ecdhPriv), ecdhPub: claves.ecdhPub,
-      lista: b64u.de(await subtle.exportKey("raw", claves.lista)),
-    };
-    const archivo = await cripto.cifrarConClave(p1, JSON.stringify(datos));
+    const archivo = await cripto.cifrarConClave(p1, JSON.stringify(await exportarClaves(claves)));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([archivo], { type: "application/json" }));
     a.download = "respaldo-acceso-admin.json";
@@ -255,7 +377,7 @@
   };
   $("#btnSalir").onclick = async () => { await backend.logout(); location.reload(); };
   $("#btnBorrar").onclick = async () => {
-    if (!confirm("Se borrarán las claves de este celular. Solo podrás recuperarlas con tu respaldo. ¿Continuar?")) return;
+    if (!confirm("Se borrarán las claves de este celular. Al volver a entrar se recuperarán del servidor (o con tu respaldo). ¿Continuar?")) return;
     await kv.del(K);
     location.reload();
   };

@@ -197,6 +197,18 @@
     async setEstado(e) { const m = demo._l("estados", {}); m[e.uid] = e; demo._g("estados", m); },
     async getLista() { return demo._l("lista", null); },
     async setLista(l) { demo._g("lista", l); },
+    async actualizarLista(l, vAnterior) {
+      const actual = demo._l("lista", null);
+      if (!actual || actual.version !== vAnterior) return false;
+      demo._g("lista", { ...actual, ...l });
+      return true;
+    },
+    async miRol() { return demo._l("rol", "admin"); },
+    async getClaves() { return demo._l("claves", null); },
+    async setClaves(datos) { demo._g("claves", datos); },
+    async listAprobadores() { return demo._l("aprobadores", []).map((email) => ({ email })); },
+    async addAprobador(email) { demo._g("aprobadores", [...new Set([...demo._l("aprobadores", []), email])]); },
+    async delAprobador(email) { demo._g("aprobadores", demo._l("aprobadores", []).filter((x) => x !== email)); },
   };
 
   // --- Supabase (REST, sin librerías)
@@ -281,6 +293,31 @@
     },
     async setLista(l) {
       await sb._fetch("/rest/v1/lista", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ id: 1, ...l }) }, true);
+    },
+    // Guarda solo si nadie cambió la lista desde que se leyó (varios aprobadores a la vez)
+    async actualizarLista(l, vAnterior) {
+      const r = await sb._fetch("/rest/v1/lista?id=eq.1&version=eq." + encodeURIComponent(vAnterior),
+        { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(l) }, true);
+      return Array.isArray(r) && r.length > 0;
+    },
+    async miRol() {
+      return sb._fetch("/rest/v1/rpc/mi_rol", { method: "POST", body: "{}" }, true);
+    },
+    async getClaves() {
+      const r = await sb._fetch("/rest/v1/claves?id=eq.1&select=datos", {}, true);
+      return r && r[0] ? r[0].datos : null;
+    },
+    async setClaves(datos) {
+      await sb._fetch("/rest/v1/claves", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ id: 1, datos, actualizado: new Date().toISOString() }) }, true);
+    },
+    async listAprobadores() {
+      return (await sb._fetch("/rest/v1/aprobadores?select=email&order=email.asc", {}, true)) || [];
+    },
+    async addAprobador(email) {
+      await sb._fetch("/rest/v1/aprobadores", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ email }) }, true);
+    },
+    async delAprobador(email) {
+      await sb._fetch("/rest/v1/aprobadores?email=eq." + encodeURIComponent(email), { method: "DELETE" }, true);
     },
   };
 
